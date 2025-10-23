@@ -1,4 +1,4 @@
-from dev_template import __version__
+from ml_wrapper_example import __version__
 
 
 def test_version() -> None:

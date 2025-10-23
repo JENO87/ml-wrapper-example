@@ -1,7 +1,16 @@
+.RECIPEPREFIX = >
 .PHONY: install-uv sync install test lint format-check type-check scan-deps build-package publish-package export build-docker-image tag-docker-image push-docker-image clean-docker-image pre-commit clean editable-install ci
 
 # Variables
 SRC = src
+PROJECT_NAME = ml-wrapper-example
+VENV = .venv
+
+venv:
+>test -d $(VENV) || uv venv $(VENV)
+
+activate:
+>powershell -Command "& '$(VENV)\Scripts\Activate.ps1'"
 
 help:
 	@powershell -Command "Get-Content Makefile | Select-String '^[a-zA-Z0-9_-]+:' | ForEach-Object { $$_.Line.Split(':')[0] } | Sort-Object | ForEach-Object { Write-Output $$_ }"

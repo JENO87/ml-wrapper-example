@@ -5,7 +5,7 @@ FROM ${BASE_IMAGE}
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir uv && uv pip install --no-cache-dir -r requirements.txt
-COPY src/dev_template/ .
+COPY src/ml_wrapper_example/ .
 ENV PYTHONPATH=/app
 ENV PYTHONDONTWRITEBYTECODE=1
 CMD ["python", "-m", "dev_template"]

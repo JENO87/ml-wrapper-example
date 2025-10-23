@@ -1,8 +1,8 @@
 # Core project metadata (PEP 621). Defines package info for UV, pip, PyPI, GitHub Packages.
 [project]
-name = "dev-template"
+name = "ml-wrapper-example"
 version = "0.1.0"
-description = "Development Template for any Python Project"
+description = "Example project for setting up a Machine Learning Wrapper using the Machine Learning Orchestrator (ml-orchestrator) as a base"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "MIT"
@@ -21,6 +21,7 @@ dependencies = [
     "openpyxl>=3.0.0",
     "pytz>=2023.3",
     "loguru",
+    "ml-orchestrator @ git+https://github.com/JENO87/ml-orchestrator.git@development",
 ]
 
 [project.optional-dependencies]
@@ -57,7 +58,13 @@ requires = ["hatchling>=1.26"]
 build-backend = "hatchling.build"
 
 [tool.hatch.version]
-path = "src/dev_template/__init__.py"
+path = "src/ml-wrapper-example/__init__.py"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ml_wrapper_example"]
 
 [tool.uv]
 package = true
@@ -79,7 +86,7 @@ no_implicit_reexport = true
 warn_return_any = true
 # Overrides for untyped modules
 [[tool.mypy.overrides]]
-module = ["dev_template.*"]
+module = ["ml_wrapper_example.*"]
 ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["loguru"]
@@ -109,7 +116,7 @@ ignore = [
     "D401",
 ]
 [tool.ruff.lint.isort]
-known-first-party = ["dev_template"]
+known-first-party = ["ml_wrapper_example"]
 combine-as-imports = true
 # Prefer | None over Optional[] for Python 3.10+
 force-single-line = false
@@ -119,7 +126,7 @@ convention = "numpy"
 [tool.pytest.ini_options]
 python_files = ["test_*.py"]
 testpaths = ["tests"]
-addopts = "--cov=dev_template --cov-report=xml"
+addopts = "--cov=ml_wrapper_example --cov-report=xml"
 
 [dependency-groups]
 test = [
