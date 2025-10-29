@@ -21,7 +21,7 @@ dependencies = [
     "openpyxl>=3.0.0",
     "pytz>=2023.3",
     "loguru",
-    "ml-orchestrator @ git+https://github.com/JENO87/ml-orchestrator.git@development",
+    #"ml-orchestrator @ file://C:/Users/J_Nor/DataspellProjects/ml-orchestrator"
 ]
 
 [project.optional-dependencies]
@@ -45,13 +45,21 @@ test = [
     "pytest-mock>=3.0.0",
 ]
 
+component1 = [
+    "numpy" # Specific dependency for this component
+]
+
+component2 = [
+    "pandas"
+]
+
 #[project.scripts]
-#download_data = "scripts.download_data"
+#script1 = "scripts.script1"
 
 [project.urls]
-"Homepage" = "https://github.com/your-username/dev-template"
-"Repository" = "https://github.com/your-username/dev-template"
-"Issues" = "https://github.com/your-username/dev-template/issues"
+"Homepage" = "https://github.com/JensNorell/ml-wrapper-example"
+"Repository" = "https://github.com/JensNorell/ml-wrapper-example"
+"Issues" = "https://github.com/JensNorell/ml-wrapper-example/issues"
 
 [build-system]
 requires = ["hatchling>=1.26"]

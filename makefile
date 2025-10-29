@@ -1,108 +1,142 @@
+# Enforce bash shell for cross-platform compatibility
+SHELL := /bin/bash
 .RECIPEPREFIX = >
-.PHONY: install-uv sync install test lint format-check type-check scan-deps build-package publish-package export build-docker-image tag-docker-image push-docker-image clean-docker-image pre-commit clean editable-install ci
+.PHONY: help install-uv venv activate sync install test lint format-check type-check scan-deps build-package export pre-commit clean editable-install ci show-project-structure install-trivy update-deps tag
 
 # Variables
 SRC = src
 PROJECT_NAME = ml-wrapper-example
 VENV = .venv
+PYTHON = $(VENV)/bin/python
 
-venv:
->test -d $(VENV) || uv venv $(VENV)
+# ==============================================================================
+# HELP
+# ==============================================================================
 
-activate:
->powershell -Command "& '$(VENV)\Scripts\Activate.ps1'"
+help: ## Shows this help message
+> @grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-20s %s\n", $$1, $$2}'
 
-help:
-	@powershell -Command "Get-Content Makefile | Select-String '^[a-zA-Z0-9_-]+:' | ForEach-Object { $$_.Line.Split(':')[0] } | Sort-Object | ForEach-Object { Write-Output $$_ }"
+# ==============================================================================
+# DEVELOPMENT LIFECYCLE
+# ==============================================================================
 
-install-uv:
-	pip install uv
+install: editable-install ## Install project and all development dependencies
+> @uv run pre-commit install
+> @uv run pre-commit autoupdate
 
-check-env:
-	@powershell -Command "Write-Output 'PYTHONPATH: $env:PYTHONPATH'; Write-Output 'Current Dir: $(pwd)'"
+e-install: venv ## Install project in editable mode with dev/test extras
+> @uv pip install -e .
 
-run-debug:
-	@powershell -Command "$env:PYTHONPATH='$(SRC)'; python -m pdb '$(RUN)'"
+sync: ## Sync dependencies
+> @uv sync --all-extras
 
-sync:
-	@uv sync --all-extras
+update-deps: ## Update all dependencies to their latest versions
+> uv cache clean
+> uv pip compile pyproject.toml -o requirements.txt --upgrade
+> uv sync --all-extras
 
-install:
-	@make install-uv
-	@make sync
-	@make editable-install
-	@uv run pre-commit install
-	@uv run pre-commit autoupdate
+test: ## Run all tests with pytest
+> uv run pytest --cov --junitxml=report.xml
 
-test:
-	uv run pytest --cov --junitxml=report.xml
+lint: ## Check for linting errors with ruff and pylint
+> uv run ruff check . --fix
+> uv run mypy .
+> uv run pylint src/
+> uv run pylint scripts/
 
-lint:
-	uv run ruff check . --fix
-	uv run mypy .
-	uv run pylint src/
-	uv run pylint scripts/
+format-check: ## Check formatting with ruff
+> uv run pre-commit run ruff-format --all-files
+> uv run ruff format --diff .
 
-format-check:
-	uv run pre-commit run ruff-format --all-files
-	uv run ruff format --diff .
+type-check: ## Check type hints with mypy
+> uv run mypy .
 
-type-check:
-	uv run mypy ."
+pre-commit: ## Run all pre-commit hooks on all files
+> @uv run pre-commit install
+> @uv run pre-commit autoupdate
+> @uv run pre-commit run --all-files --hook-stage manual
 
-mypy-paths:
-	uv run mypy --python-path . scripts
+# ==============================================================================
+# BUILD & UTILITIES
+# ==============================================================================
 
-scan-deps:
-	trivy fs --format json --output trivy-report.json requirements.txt
+build-package: ## Build the python wheel and source distribution
+> uv build
 
-pre-commit:
-	@uv run pre-commit install
-	@uv run pre-commit autoupdate
-	@uv run pre-commit run --all-files --hook-stage manual
+tag: ## Create a git tag with the project version
+> @VERSION=$$(grep "version =" pyproject.toml | head -n 1 | cut -d '"' -f 2); \
+> echo "Creating tag v$${VERSION}"; \
+> git tag -a "v$${VERSION}" -m "Release v$${VERSION}"
 
-build-package:
-	uv build
 
-publish-package:
-	uv publish --registry https://ghcr.io/api/v4/packages/pypi --token $(UV_PUBLISH_TOKEN)
+export: ## Export dependencies to requirements.txt
+> uv pip compile pyproject.toml -o requirements.txt
 
-export:
-	uv pip compile pyproject.toml -o requirements.txt
+scan-deps: export ## Scan exported dependencies for vulnerabilities
+> trivy fs --format json --output trivy-report.json requirements.txt
 
-build-docker-image:
-	docker build -t titanic-classification:${DOCKER_TAG} .
+clean: ## Remove all build artifacts and temporary files
+> rm -rf dist *.egg-info .pytest_cache .mypy_cache .venv
 
-tag-docker-image:
-	docker tag titanic-classification:${DOCKER_TAG} ghcr.io/JensNorell/dev-template:${DOCKER_TAG}
+build: ## Build docker images
+    docker build -f Dockerfile.base -t ml-wrapper-base:test .
+    docker build -f Dockerfile.component1 -t ml-wrapper-component1:test .
+    docker build -f Dockerfile.component2 -t ml-wrapper-component2:test .
 
-push-docker-image:
-	docker push ghcr.io/JensNorell/dev-template:${DOCKER_TAG}
+build-docker-image: ## Build the main docker image
+> docker build -t ml-wrapper-example:${DOCKER_TAG} .
 
-clean-docker-image:
-	docker rmi titanic-classification:${DOCKER_TAG} ghcr.io/JensNorell/dev-template:${DOCKER_TAG} || true
+tag-docker-image: ## Tag the docker image
+> docker tag ml-wrapper-example:${DOCKER_TAG} ghcr.io/JensNorell/ml-wrapper-example:${DOCKER_TAG}
 
-notify:
-	gh issue comment 1 --body "Workflow ${STATUS} for commit ${GITHUB_SHA}. Check details at ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+push-docker-image: ## Push the docker image to ghcr.io
+> docker push ghcr.io/JensNorell/ml-wrapper-example:${DOCKER_TAG}
 
-clean:
-	rm -rf dist *.egg-info .pytest_cache .mypy_cache
+clean-docker-image: ## Clean the docker image
+> docker rmi ml-wrapper-example:${DOCKER_TAG} ghcr.io/JensNorell/ml-wrapper-example:${DOCKER_TAG} || true
 
-ci:
-	gh workflow run ci.yml --field branch=$$(git rev-parse --abbrev-ref HEAD)
+# ==============================================================================
+# CI/CD
+# ==============================================================================
 
-pr-quality:
-	@powershell -Command "if ((git rev-parse --abbrev-ref HEAD) -ne 'development') { Write-Output 'Error: Must be on development branch'; exit 1 }; .\\gh.exe pr create --base quality --title 'Test in quality' --body 'Pull request to quality'"
+ci: ## Run the CI workflow
+> gh workflow run ci.yml --field branch=$$(git rev-parse --abbrev-ref HEAD)
 
-pr-main:
-	@powershell -Command "if ((git rev-parse --abbrev-ref HEAD) -ne 'quality') { Write-Output 'Error: Must be on quality branch'; exit 1 }; .\\gh.exe pr create --base main --title 'Deploy to main' --body 'Pull request to main'"
+pr-quality: ## Create a pull request to the quality branch
+> @if [ "$$(git rev-parse --abbrev-ref HEAD)" != "development" ]; then echo "Error: Must be on development branch"; exit 1; fi; ./gh pr create --base quality --title 'Test in quality' --body 'Pull request to quality'
 
-install-gh:
-	powershell -Command "Invoke-WebRequest -Uri 'https://github.com/cli/cli/releases/download/v2.81.0/gh_2.81.0_windows_amd64.zip' -OutFile 'gh.zip'; Expand-Archive -Path 'gh.zip' -DestinationPath '.' -Force; if (Test-Path 'gh_2.81.0_windows_amd64\gh.exe') { Move-Item -Path 'gh_2.81.0_windows_amd64\gh.exe' -Destination '.\gh.exe' -Force }; Remove-Item -Path 'gh.zip' -Force; if (Test-Path 'gh_2.81.0_windows_amd64') { Remove-Item -Path 'gh_2.81.0_windows_amd64' -Recurse -Force }"
+pr-main: ## Create a pull request to the main branch
+> @if [ "$$(git rev-parse --abbrev-ref HEAD)" != "quality" ]; then echo "Error: Must be on quality branch"; exit 1; fi; ./gh pr create --base main --title 'Deploy to main' --body 'Pull request to main'
 
-# All targets below are for running scripts
-setup-branch-protection:
-	@powershell -Command "$env:PYTHONPATH='$(SRC)'; uv run python -m scripts/setup_branch_protection.py"
+notify: ## Notify about workflow status
+> gh issue comment 1 --body "Workflow ${STATUS} for commit ${GITHUB_SHA}. Check details at ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
 
-mock_script:
-	@uv run python -m scripts/mock_script.py
+# ==============================================================================
+# INTERNAL TARGETS
+# ==============================================================================
+
+install-gh: ## Install gh cli
+> curl -L https://github.com/cli/cli/releases/download/v2.81.0/gh_2.81.0_windows_amd64.zip -o gh.zip
+> unzip -o gh.zip
+> mv gh_2.81.0_windows_amd64/bin/gh.exe ./gh.exe
+> rm -f gh.zip
+> rm -rf gh_2.81.0_windows_amd64
+
+install-uv: ## Install uv if it's not already present
+> command -v uv >/dev/null 2>&1 || pip install uv
+
+venv: install-uv ## Create a virtual environment if it doesn't exist
+> test -d $(VENV) || uv venv $(VENV)
+
+activate: ## Activate the virtual environment
+> @echo "To activate the virtual environment, run: source $(VENV)/bin/activate"
+
+# ==============================================================================
+# SCRIPTS
+# ==============================================================================
+
+setup-branch-protection: ## Setup branch protection
+> @PYTHONPATH=$(SRC) uv run python -m scripts/setup_branch_protection.py
+
+mock_script: ## Run the mock script
+> @uv run python -m scripts/mock_script.py

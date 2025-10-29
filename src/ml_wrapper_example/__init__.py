@@ -6,7 +6,7 @@ Contains variable PROJECT_NAME and VERSION
 from datetime import datetime
 from pathlib import Path
 
-PROJECT_NAME = "DEV-TEMPLATE"
+PROJECT_NAME = "ml-wrapper-example"
 __version__ = "0.1.0"
 PROJECT_VERSION = __version__
 
